@@ -172,7 +172,7 @@
                             <span>CANLI YAYIN EKRANI</span>
                             <span id="mainQualityTag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all">HTML5 / HLS • HD</span>
                         </h2>
-                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel oynatıcıyı veya JustinTV kaynağını seçebilir, 4K Netlik / Tam Ekran / Yeni Sekme seçeneklerini kullanabilirsin.</p>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel oynatıcıyı, JustinTV veya Taraftarium kaynağını seçebilir; 4K Netlik, Tam Ekran ve Yeni Sekme seçeneklerini kullanabilirsin.</p>
                     </div>
                 </div>
 
@@ -197,7 +197,7 @@
                         <span class="hidden lg:inline">Yenile</span>
                     </button>
 
-                    <a href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5">
+                    <a id="externalOpenBtn" href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>Yeni Sekmede Aç</span>
                     </a>
@@ -215,6 +215,9 @@
                     </button>
                     <button type="button" onclick="selectSource('justintv')" data-source="justintv" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all cursor-pointer">
                         <i class="fa-solid fa-broadcast-tower mr-1"></i>JustinTV Kaynağı
+                    </button>
+                    <button type="button" onclick="selectSource('taraftarium')" data-source="taraftarium" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 transition-all cursor-pointer">
+                        <i class="fa-solid fa-satellite-dish mr-1"></i>Taraftarium Kaynağı
                     </button>
                 </div>
 
@@ -239,7 +242,7 @@
                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                             <span>4K Netlik</span>
                         </button>
-                        <a href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all flex items-center gap-1.5">
+                        <a id="mainFsExternalBtn" href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all flex items-center gap-1.5">
                             <i class="fa-solid fa-arrow-up-right-from-square"></i>
                             <span class="hidden sm:inline">Yeni Sekmede Aç</span>
                         </a>
@@ -264,9 +267,8 @@
                 ></video>
 
                 <iframe
-                    id="mainJustinStreamIframe"
+                    id="mainExternalStreamIframe"
                     src="about:blank"
-                    data-src="https://justintvcohd-amp.click/"
                     class="hidden w-full h-full border-0 transition-all duration-300"
                     allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                     allowfullscreen
@@ -434,6 +436,7 @@
 
     <script>
         const JUSTINTV_URL = "https://justintvcohd-amp.click/";
+        const TARAFTARIUM_URL = "https://taraftarium24fb21.com/";
         const videoSources = {
             hls: { label: "Kanal 1 (HLS)", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
             mp4: { label: "Kanal 2 (MP4)", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" }
@@ -551,6 +554,7 @@
         let isModal4K = false;
         let activeFullscreenTarget = null;
         let activeSourceType = "hls";
+        let activeExternalUrl = JUSTINTV_URL;
         let currentVideoUrl = videoSources.hls.url;
         const hlsInstances = {};
 
@@ -564,6 +568,13 @@
         function renderTeamBadge(team, size = "md") {
             const sizeClasses = { sm: "w-7 h-7 text-[10px]", md: "w-9 h-9 text-xs", lg: "w-14 h-14 text-base" };
             return `<div class="${sizeClasses[size]} rounded-full flex items-center justify-center font-black tracking-tighter shrink-0 border border-white/15" style="background-color:${team.bg};color:${team.color};">${team.short}</div>`;
+        }
+
+        function syncExternalLinks(url) {
+            const extBtn = document.getElementById("externalOpenBtn");
+            const fsExtBtn = document.getElementById("mainFsExternalBtn");
+            if (extBtn) extBtn.href = url;
+            if (fsExtBtn) fsExtBtn.href = url;
         }
 
         function attachStreamToVideo(videoEl, srcUrl) {
@@ -591,6 +602,10 @@
                     btn.className = isActive
                         ? "source-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 transition-all cursor-pointer"
                         : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all cursor-pointer";
+                } else if (srcKey === "taraftarium") {
+                    btn.className = isActive
+                        ? "source-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 text-slate-950 transition-all cursor-pointer"
+                        : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 transition-all cursor-pointer";
                 } else {
                     btn.className = isActive
                         ? "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition-all cursor-pointer"
@@ -604,21 +619,24 @@
             updateSourceButtonStyles();
 
             const videoEl = document.getElementById("mainLiveStreamPlayer");
-            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            const iframeEl = document.getElementById("mainExternalStreamIframe");
             const inputEl = document.getElementById("customStreamUrlInput");
 
-            if (type === "justintv") {
+            if (type === "justintv" || type === "taraftarium") {
+                activeExternalUrl = type === "justintv" ? JUSTINTV_URL : TARAFTARIUM_URL;
+                syncExternalLinks(activeExternalUrl);
+
                 if (videoEl) {
                     videoEl.pause();
                     videoEl.classList.add("hidden");
                 }
                 if (iframeEl) {
                     iframeEl.classList.remove("hidden");
-                    if (iframeEl.src !== JUSTINTV_URL) iframeEl.src = JUSTINTV_URL;
+                    if (iframeEl.src !== activeExternalUrl) iframeEl.src = activeExternalUrl;
                 }
-                if (inputEl) inputEl.value = JUSTINTV_URL;
+                if (inputEl) inputEl.value = activeExternalUrl;
                 apply4KClassesToActiveMedia();
-                showToast("JustinTV Kaynağı yüklendi.");
+                showToast(type === "justintv" ? "JustinTV Kaynağı yüklendi." : "Taraftarium Kaynağı yüklendi.");
                 return;
             }
 
@@ -644,12 +662,16 @@
                 selectSource("justintv");
                 return;
             }
+            if (val.includes("taraftarium24fb21.com")) {
+                selectSource("taraftarium");
+                return;
+            }
 
             activeSourceType = "custom";
             currentVideoUrl = val;
             updateSourceButtonStyles();
 
-            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            const iframeEl = document.getElementById("mainExternalStreamIframe");
             const videoEl = document.getElementById("mainLiveStreamPlayer");
             if (iframeEl) {
                 iframeEl.classList.add("hidden");
@@ -664,10 +686,10 @@
         }
 
         function reloadStreamPlayer(target = "main") {
-            if (target === "main" && activeSourceType === "justintv") {
-                const iframeEl = document.getElementById("mainJustinStreamIframe");
-                if (iframeEl) iframeEl.src = JUSTINTV_URL;
-                showToast("JustinTV kaynağı yenilendi.");
+            if (target === "main" && (activeSourceType === "justintv" || activeSourceType === "taraftarium")) {
+                const iframeEl = document.getElementById("mainExternalStreamIframe");
+                if (iframeEl) iframeEl.src = activeExternalUrl;
+                showToast("Harici yayın kaynağı yenilendi.");
                 return;
             }
             const player = document.getElementById(target === "main" ? "mainLiveStreamPlayer" : "modalLiveStreamPlayer");
@@ -701,7 +723,7 @@
 
         function apply4KClassesToActiveMedia() {
             const videoEl = document.getElementById("mainLiveStreamPlayer");
-            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            const iframeEl = document.getElementById("mainExternalStreamIframe");
             [videoEl, iframeEl].forEach(el => {
                 if (!el) return;
                 el.classList.toggle("uhd-4k-active", isMain4K);
@@ -718,7 +740,10 @@
                 apply4KClassesToActiveMedia();
             } else {
                 const modalPlayer = document.getElementById("modalLiveStreamPlayer");
-                if (modalPlayer) modalPlayer.classList.toggle("uhd-4k-active", active);
+                const modalIframe = document.getElementById("modalExternalStreamIframe");
+                [modalPlayer, modalIframe].forEach(el => {
+                    if (el) el.classList.toggle("uhd-4k-active", active);
+                });
             }
 
             const btn = document.getElementById(isMain ? "main4kBtn" : "modal4kBtn");
@@ -994,7 +1019,7 @@
             if (!m || !box) return;
 
             if (activeModalTab === "stream") {
-                const useJustin = activeSourceType === "justintv";
+                const useExternal = activeSourceType === "justintv" || activeSourceType === "taraftarium";
                 box.innerHTML = `
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-broadcast-border">
@@ -1005,7 +1030,8 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="toggle4KMode('modal')" id="modal4kBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${isModal4K ? "bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950" : "bg-slate-800 text-amber-300 border border-amber-500/30"} cursor-pointer">4K Netlik</button>
                                 <button type="button" onclick="enterGuaranteedFullscreen('modal')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">Tam Ekran</button>
-                                <a href="${JUSTINTV_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Yeni Sekmede Aç</a>
+                                <a href="${JUSTINTV_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950">JustinTV</a>
+                                <a href="${TARAFTARIUM_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 hover:bg-sky-300 text-slate-950">Taraftarium</a>
                             </div>
                         </div>
                         <div id="modalStreamWrapper" class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-700 bg-black">
@@ -1017,14 +1043,14 @@
                                 </div>
                             </div>
                             <div id="modal4kOverlay" class="${isModal4K ? "flex" : "hidden"} absolute bottom-14 left-3 z-20 pointer-events-none items-center gap-2 px-3 py-1.5 rounded-lg bg-black/80 border border-amber-400/60 text-amber-300 text-[10px] font-black">4K NETLİK & HDR AKTİF</div>
-                            ${useJustin
-                                ? `<iframe src="${JUSTINTV_URL}" class="w-full h-full border-0 ${isModal4K ? "uhd-4k-active" : ""}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>`
+                            ${useExternal
+                                ? `<iframe id="modalExternalStreamIframe" src="${activeExternalUrl}" class="w-full h-full border-0 ${isModal4K ? "uhd-4k-active" : ""}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>`
                                 : `<video id="modalLiveStreamPlayer" class="w-full h-full object-contain bg-black ${isModal4K ? "uhd-4k-active" : ""}" controls playsinline></video>`
                             }
                         </div>
                     </div>
                 `;
-                if (!useJustin) {
+                if (!useExternal) {
                     attachStreamToVideo(document.getElementById("modalLiveStreamPlayer"), currentVideoUrl);
                 }
                 return;
