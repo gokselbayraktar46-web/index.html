@@ -172,7 +172,7 @@
                             <span>CANLI YAYIN EKRANI</span>
                             <span id="mainQualityTag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all">HTML5 / HLS • HD</span>
                         </h2>
-                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel oynatıcıyı, JustinTV veya Taraftarium kaynağını seçebilir; 4K Netlik, Tam Ekran ve Yeni Sekme seçeneklerini kullanabilirsin.</p>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel oynatıcıyı veya harici kaynakları seçebilir; 4K Netlik, Tam Ekran ve Yeni Sekme seçeneklerini kullanabilirsin.</p>
                     </div>
                 </div>
 
@@ -218,6 +218,9 @@
                     </button>
                     <button type="button" onclick="selectSource('taraftarium')" data-source="taraftarium" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 transition-all cursor-pointer">
                         <i class="fa-solid fa-satellite-dish mr-1"></i>Taraftarium Kaynağı
+                    </button>
+                    <button type="button" onclick="selectSource('taraftaryum24')" data-source="taraftaryum24" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-fuchsia-300 border border-fuchsia-500/30 transition-all cursor-pointer">
+                        <i class="fa-solid fa-tv mr-1"></i>Taraftaryum24 Kaynağı
                     </button>
                 </div>
 
@@ -437,6 +440,12 @@
     <script>
         const JUSTINTV_URL = "https://justintvcohd-amp.click/";
         const TARAFTARIUM_URL = "https://taraftarium24fb21.com/";
+        const TARAFTARYUM24_URL = "https://taraftaryum24.co/";
+        const externalSourceMap = {
+            justintv: { label: "JustinTV Kaynağı", url: JUSTINTV_URL },
+            taraftarium: { label: "Taraftarium Kaynağı", url: TARAFTARIUM_URL },
+            taraftaryum24: { label: "Taraftaryum24 Kaynağı", url: TARAFTARYUM24_URL }
+        };
         const videoSources = {
             hls: { label: "Kanal 1 (HLS)", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
             mp4: { label: "Kanal 2 (MP4)", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" }
@@ -606,6 +615,10 @@
                     btn.className = isActive
                         ? "source-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 text-slate-950 transition-all cursor-pointer"
                         : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 transition-all cursor-pointer";
+                } else if (srcKey === "taraftaryum24") {
+                    btn.className = isActive
+                        ? "source-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-fuchsia-400 text-slate-950 transition-all cursor-pointer"
+                        : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-fuchsia-300 border border-fuchsia-500/30 transition-all cursor-pointer";
                 } else {
                     btn.className = isActive
                         ? "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition-all cursor-pointer"
@@ -622,8 +635,8 @@
             const iframeEl = document.getElementById("mainExternalStreamIframe");
             const inputEl = document.getElementById("customStreamUrlInput");
 
-            if (type === "justintv" || type === "taraftarium") {
-                activeExternalUrl = type === "justintv" ? JUSTINTV_URL : TARAFTARIUM_URL;
+            if (externalSourceMap[type]) {
+                activeExternalUrl = externalSourceMap[type].url;
                 syncExternalLinks(activeExternalUrl);
 
                 if (videoEl) {
@@ -636,7 +649,7 @@
                 }
                 if (inputEl) inputEl.value = activeExternalUrl;
                 apply4KClassesToActiveMedia();
-                showToast(type === "justintv" ? "JustinTV Kaynağı yüklendi." : "Taraftarium Kaynağı yüklendi.");
+                showToast(`${externalSourceMap[type].label} yüklendi.`);
                 return;
             }
 
@@ -666,6 +679,10 @@
                 selectSource("taraftarium");
                 return;
             }
+            if (val.includes("taraftaryum24.co")) {
+                selectSource("taraftaryum24");
+                return;
+            }
 
             activeSourceType = "custom";
             currentVideoUrl = val;
@@ -686,7 +703,7 @@
         }
 
         function reloadStreamPlayer(target = "main") {
-            if (target === "main" && (activeSourceType === "justintv" || activeSourceType === "taraftarium")) {
+            if (target === "main" && Boolean(externalSourceMap[activeSourceType])) {
                 const iframeEl = document.getElementById("mainExternalStreamIframe");
                 if (iframeEl) iframeEl.src = activeExternalUrl;
                 showToast("Harici yayın kaynağı yenilendi.");
@@ -1019,7 +1036,7 @@
             if (!m || !box) return;
 
             if (activeModalTab === "stream") {
-                const useExternal = activeSourceType === "justintv" || activeSourceType === "taraftarium";
+                const useExternal = Boolean(externalSourceMap[activeSourceType]);
                 box.innerHTML = `
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-broadcast-border">
@@ -1032,6 +1049,7 @@
                                 <button type="button" onclick="enterGuaranteedFullscreen('modal')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">Tam Ekran</button>
                                 <a href="${JUSTINTV_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950">JustinTV</a>
                                 <a href="${TARAFTARIUM_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-sky-400 hover:bg-sky-300 text-slate-950">Taraftarium</a>
+                                <a href="${TARAFTARYUM24_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950">Taraftaryum24</a>
                             </div>
                         </div>
                         <div id="modalStreamWrapper" class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-700 bg-black">
