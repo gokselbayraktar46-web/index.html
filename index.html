@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MaçMerkezi | Canlı Skor, Puan Durumu & Maç Tahminleri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        broadcast: {
+                            bg: '#090d16',
+                            card: '#111827',
+                            cardHover: '#1a2333',
+                            border: '#1f2937',
+                            green: '#10b981',
+                            orange: '#f97316',
+                            red: '#ef4444'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+        .uhd-4k-active {
+            filter: url(#uhd-sharpen) contrast(1.14) saturate(1.22) brightness(1.04) !important;
+            -webkit-filter: contrast(1.14) saturate(1.22) brightness(1.04) !important;
+            transform: translateZ(0);
+            will-change: filter;
+        }
+        .guaranteed-fullscreen {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            z-index: 999999 !important;
+            background: #000000 !important;
+            border-radius: 0 !important;
+            border: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        .guaranteed-fullscreen video,
+        .guaranteed-fullscreen iframe {
+            flex: 1 1 auto !important;
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body class="bg-broadcast-bg text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+    <!-- Gerçek Zamanlı Kenar Keskinleştirme (4K Sharpen) SVG Filtresi -->
+    <svg width="0" height="0" class="hidden" aria-hidden="true">
+        <defs>
+            <filter id="uhd-sharpen" color-interpolation-filters="sRGB">
+                <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="
+                     0   -0.25   0
+                    -0.25  2.0  -0.25
+                     0   -0.25   0
+                "/>
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- Üst Yayıncılık Navbar -->
+    <header class="sticky top-0 z-40 bg-broadcast-bg/90 backdrop-blur-md border-b border-broadcast-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-futbol text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xl font-black tracking-tight text-white">MAÇ<span class="text-emerald-400">MERKEZİ</span></span>
+                            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">PRO</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel Oynatıcı, Canlı Kaynaklar & Maç Analizi</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span>Canlı Veri Akışı Aktif</span>
+                    </div>
+                    <button type="button" onclick="toggleOnlyLive()" id="onlyLiveBtn" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-all cursor-pointer">
+                        <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                        <span>Sadece Canlı</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lig Filtreleme Sekmeleri -->
+        <div class="border-t border-broadcast-border/60 bg-slate-950/50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <nav class="flex items-center gap-2 py-2.5 overflow-x-auto no-scrollbar" id="leagueTabs">
+                    <button type="button" data-league="ALL" class="league-tab active flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20">
+                        <i class="fa-solid fa-globe"></i>
+                        <span>Tümü</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded-md bg-black/20 text-[11px]" id="count-ALL">0</span>
+                    </button>
+                    <button type="button" data-league="Süper Lig" class="league-tab flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-broadcast-card hover:bg-broadcast-cardHover text-slate-300 border border-broadcast-border">
+                        <span class="text-red-500"><i class="fa-solid fa-trophy"></i></span>
+                        <span>Süper Lig</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px]" id="count-Süper Lig">0</span>
+                    </button>
+                    <button type="button" data-league="Premier Lig" class="league-tab flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-broadcast-card hover:bg-broadcast-cardHover text-slate-300 border border-broadcast-border">
+                        <span class="text-purple-400"><i class="fa-solid fa-crown"></i></span>
+                        <span>Premier Lig</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px]" id="count-Premier Lig">0</span>
+                    </button>
+                    <button type="button" data-league="Şampiyonlar Ligi" class="league-tab flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-broadcast-card hover:bg-broadcast-cardHover text-slate-300 border border-broadcast-border">
+                        <span class="text-sky-400"><i class="fa-solid fa-star"></i></span>
+                        <span>Şampiyonlar Ligi</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px]" id="count-Şampiyonlar Ligi">0</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- CANLI YAYIN OYNATICISI & KAYNAKLAR -->
+        <section id="liveStreamPlayerSection" class="mb-6 bg-broadcast-card border border-broadcast-border rounded-2xl overflow-hidden shadow-2xl transition-all duration-300">
+            <div class="px-4 sm:px-5 py-3.5 bg-slate-900/95 border-b border-broadcast-border flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                    </span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-white flex items-center gap-2">
+                            <span>CANLI YAYIN EKRANI</span>
+                            <span id="mainQualityTag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all">HTML5 / HLS • HD</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">Özel oynatıcıyı veya JustinTV kaynağını seçebilir, 4K Netlik / Tam Ekran / Yeni Sekme seçeneklerini kullanabilirsin.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="toggle4KMode('main')" id="main4kBtn" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>4K Netlik</span>
+                    </button>
+
+                    <button type="button" onclick="toggleCinemaMode()" id="cinemaModeBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-film"></i>
+                        <span class="hidden md:inline">Sinema Modu</span>
+                    </button>
+
+                    <button type="button" onclick="enterGuaranteedFullscreen('main')" id="mainFullscreenBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 border border-indigo-400/30 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-expand"></i>
+                        <span>Tam Ekran</span>
+                    </button>
+
+                    <button type="button" onclick="reloadStreamPlayer('main')" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span class="hidden lg:inline">Yenile</span>
+                    </button>
+
+                    <a href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <span>Yeni Sekmede Aç</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Kaynak Butonları ve Özel URL Girişi -->
+            <div class="px-4 sm:px-5 py-2.5 bg-slate-950/80 border-b border-broadcast-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2" id="channelPresets">
+                    <button type="button" onclick="selectSource('hls')" data-source="hls" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition-all cursor-pointer">
+                        Kanal 1 (HLS)
+                    </button>
+                    <button type="button" onclick="selectSource('mp4')" data-source="mp4" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all cursor-pointer">
+                        Kanal 2 (MP4)
+                    </button>
+                    <button type="button" onclick="selectSource('justintv')" data-source="justintv" class="source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all cursor-pointer">
+                        <i class="fa-solid fa-broadcast-tower mr-1"></i>JustinTV Kaynağı
+                    </button>
+                </div>
+
+                <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <input id="customStreamUrlInput" type="url" placeholder="Kendi .m3u8 veya .mp4 yayın bağlantınızı yapıştırın..."
+                        class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none">
+                    <button type="button" onclick="applyCustomStreamUrl()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors cursor-pointer shrink-0">
+                        Yayını Aç
+                    </button>
+                </div>
+            </div>
+
+            <!-- Oynatıcı Kapsayıcısı -->
+            <div id="mainStreamWrapper" class="relative w-full h-[320px] sm:h-[480px] lg:h-[560px] bg-[#060911] transition-all duration-300 group">
+                <div id="mainFsTopBar" class="hidden w-full bg-slate-950/95 border-b border-slate-800 px-3 sm:px-5 py-2.5 items-center justify-between gap-2 z-30 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                        <span class="text-xs sm:text-sm font-black text-white tracking-tight">CANLI YAYIN • TAM EKRAN</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="toggle4KMode('main')" id="mainFs4kBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>4K Netlik</span>
+                        </button>
+                        <a href="https://justintvcohd-amp.click/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            <span class="hidden sm:inline">Yeni Sekmede Aç</span>
+                        </a>
+                        <button type="button" onclick="exitGuaranteedFullscreen()" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold shadow-lg flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-compress"></i>
+                            <span>Tam Ekrandan Çık (ESC)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="main4kOverlay" class="hidden absolute bottom-14 left-3 z-20 pointer-events-none items-center gap-2 px-3 py-1.5 rounded-lg bg-black/80 backdrop-blur-md border border-amber-400/60 text-amber-300 text-[10px] sm:text-xs font-black tracking-wider shadow-xl">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>4K NETLİK & HDR AKTİF</span>
+                </div>
+
+                <video
+                    id="mainLiveStreamPlayer"
+                    class="w-full h-full object-contain bg-black transition-all duration-300"
+                    controls
+                    playsinline
+                    preload="metadata"
+                ></video>
+
+                <iframe
+                    id="mainJustinStreamIframe"
+                    src="about:blank"
+                    data-src="https://justintvcohd-amp.click/"
+                    class="hidden w-full h-full border-0 transition-all duration-300"
+                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                    allowfullscreen
+                    referrerpolicy="no-referrer"
+                ></iframe>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- SOL KOLON: Maç Listeleri (7/12) -->
+            <div class="lg:col-span-7 space-y-6">
+                <div id="featuredMatchContainer"></div>
+
+                <section id="liveSection">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="relative flex h-3 w-3">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                            </span>
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-white">CANLI MAÇLAR</h2>
+                        </div>
+                        <span class="text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                            Detay için maça tıklayın
+                        </span>
+                    </div>
+                    <div id="liveMatchesList" class="space-y-3"></div>
+                </section>
+
+                <section id="upcomingSection">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-regular fa-clock text-orange-400"></i>
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-white">GÜNÜN DİĞER MAÇLARI</h2>
+                        </div>
+                        <span class="text-xs text-slate-400">TSİ (GMT+3)</span>
+                    </div>
+                    <div id="upcomingMatchesList" class="space-y-3"></div>
+                </section>
+
+                <section id="finishedSection">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-flag-checkered text-slate-400"></i>
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-white">TAMAMLANAN MAÇLAR</h2>
+                        </div>
+                        <span class="text-xs text-slate-500">Maç Sonucu</span>
+                    </div>
+                    <div id="finishedMatchesList" class="space-y-3"></div>
+                </section>
+            </div>
+
+            <!-- SAĞ KOLON: İnteraktif Maç Tahmini & Puan Durumu (5/12) -->
+            <aside class="lg:col-span-5 space-y-6 lg:sticky lg:top-32">
+                <div class="bg-broadcast-card border border-broadcast-border rounded-2xl overflow-hidden shadow-xl">
+                    <div class="bg-gradient-to-r from-orange-600/20 via-amber-500/10 to-transparent px-5 py-4 border-b border-broadcast-border flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400">
+                                <i class="fa-solid fa-fire-flame-curved"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-sm sm:text-base text-white">Günün Maç Tahmini</h3>
+                                <p class="text-[11px] text-slate-400">Tahminini seç, topluluk oranlarını gör!</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="changePredictionMatch(-1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors cursor-pointer" title="Önceki Maç">
+                                <i class="fa-solid fa-chevron-left text-xs"></i>
+                            </button>
+                            <button type="button" onclick="changePredictionMatch(1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors cursor-pointer" title="Sonraki Maç">
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-5" id="predictionWidget"></div>
+                </div>
+
+                <div class="bg-broadcast-card border border-broadcast-border rounded-2xl overflow-hidden shadow-xl">
+                    <div class="px-5 py-4 border-b border-broadcast-border flex items-center justify-between bg-slate-900/60">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                                <i class="fa-solid fa-list-ol"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-sm sm:text-base text-white">Süper Lig Puan Durumu</h3>
+                                <p class="text-[11px] text-slate-400">Canlı puan tablosu</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-800 text-slate-300">2026/27</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-broadcast-border text-[11px] font-bold uppercase text-slate-400 bg-slate-950/40">
+                                    <th class="py-3 pl-4 pr-2 w-8 text-center">#</th>
+                                    <th class="py-3 px-2">Takım</th>
+                                    <th class="py-3 px-1.5 text-center">O</th>
+                                    <th class="py-3 px-1.5 text-center">G</th>
+                                    <th class="py-3 px-1.5 text-center">B</th>
+                                    <th class="py-3 px-1.5 text-center">M</th>
+                                    <th class="py-3 px-1.5 text-center">Av</th>
+                                    <th class="py-3 pl-1.5 pr-4 text-center text-emerald-400">P</th>
+                                </tr>
+                            </thead>
+                            <tbody id="standingsBody" class="divide-y divide-broadcast-border/60 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="px-4 py-3 bg-slate-950/60 border-t border-broadcast-border flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>
+                            <span>Şampiyonlar Ligi</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-orange-500"></span>
+                            <span>Avrupa Kupaları</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-red-500"></span>
+                            <span>Düşme Hattı</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- DETAYLI MAÇ MERKEZİ MODALI -->
+    <div id="matchModal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-broadcast-card border border-slate-700 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div id="modalHeader" class="relative bg-gradient-to-b from-slate-900 to-broadcast-card border-b border-broadcast-border p-4 sm:p-6">
+                <button type="button" onclick="closeMatchModal()" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-red-500/20 hover:text-red-400 text-slate-300 flex items-center justify-center transition-colors border border-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+                <div id="modalScoreboard"></div>
+            </div>
+
+            <div class="flex border-b border-broadcast-border bg-slate-950/60 px-2 sm:px-4 overflow-x-auto no-scrollbar">
+                <button type="button" onclick="switchModalTab('stream')" id="tab-stream" class="modal-tab flex-1 py-3.5 px-2 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition-colors whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-tv mr-1.5 text-red-400"></i>Canlı Yayın
+                </button>
+                <button type="button" onclick="switchModalTab('events')" id="tab-events" class="modal-tab active flex-1 py-3.5 px-2 text-xs sm:text-sm font-bold text-emerald-400 border-b-2 border-emerald-400 transition-colors whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-bolt mr-1.5"></i>Maç Özeti
+                </button>
+                <button type="button" onclick="switchModalTab('stats')" id="tab-stats" class="modal-tab flex-1 py-3.5 px-2 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition-colors whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-chart-simple mr-1.5"></i>İstatistikler
+                </button>
+                <button type="button" onclick="switchModalTab('lineups')" id="tab-lineups" class="modal-tab flex-1 py-3.5 px-2 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition-colors whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-shirt mr-1.5"></i>Kadrolar
+                </button>
+            </div>
+
+            <div id="modalContent" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Bildirim Toast Mesajı -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 border border-emerald-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+            <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+            <span id="toastMessage">İşlem tamamlandı!</span>
+        </div>
+    </div>
+
+    <script>
+        const JUSTINTV_URL = "https://justintvcohd-amp.click/";
+        const videoSources = {
+            hls: { label: "Kanal 1 (HLS)", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
+            mp4: { label: "Kanal 2 (MP4)", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" }
+        };
+
+        const matchesData = [
+            {
+                id: 1, league: "Süper Lig", status: "LIVE", minute: 68, stadium: "RAMS Park, İstanbul", referee: "Halil Umut Meler", featured: true,
+                home: { name: "Galatasaray", short: "GS", color: "#eab308", bg: "#991b1b", score: 2, formation: "4-2-3-1" },
+                away: { name: "Fenerbahçe", short: "FB", color: "#facc15", bg: "#1e3a8a", score: 2, formation: "4-3-3" },
+                events: [
+                    { min: 14, team: "home", type: "goal", player: "Victor Osimhen", assist: "Gabriel Sara" },
+                    { min: 37, team: "away", type: "goal", player: "Youssef En-Nesyri", assist: "Dušan Tadić" },
+                    { min: 56, team: "away", type: "goal", player: "Sebastian Szymański", assist: "Allan Saint-Maximin" },
+                    { min: 64, team: "home", type: "goal", player: "Mauro Icardi", assist: "Barış Alper Yılmaz" }
+                ],
+                stats: { possession: [54, 46], shots: [14, 11], shotsOnTarget: [6, 5], corners: [7, 4], fouls: [12, 15], xg: ["2.18", "1.74"] },
+                lineups: {
+                    home: ["Muslera", "Kaan Ayhan", "Davinson Sánchez", "Abdülkerim", "Jakobs", "Torreira", "Gabriel Sara", "Barış Alper", "Mertens", "Yunus Akgün", "Osimhen"],
+                    away: ["Livaković", "Osayi-Samuel", "Djiku", "Çağlar Söyüncü", "Oosterwolde", "Amrabat", "Fred", "Szymański", "Tadić", "Saint-Maximin", "En-Nesyri"]
+                }
+            },
+            {
+                id: 2, league: "Süper Lig", status: "LIVE", minute: 42, stadium: "Tüpraş Stadyumu, İstanbul", referee: "Atilla Karaoğlan", featured: false,
+                home: { name: "Beşiktaş", short: "BJK", color: "#ffffff", bg: "#18181b", score: 1, formation: "4-2-3-1" },
+                away: { name: "Trabzonspor", short: "TS", color: "#38bdf8", bg: "#7f1d1d", score: 0, formation: "4-3-3" },
+                events: [{ min: 33, team: "home", type: "goal", player: "Rafa Silva", assist: "Gedson Fernandes" }],
+                stats: { possession: [61, 39], shots: [9, 3], shotsOnTarget: [4, 1], corners: [5, 1], fouls: [6, 9], xg: ["1.35", "0.28"] },
+                lineups: {
+                    home: ["Mert Günok", "Svensson", "Paulista", "Uduokhai", "Masuaku", "Al-Musrati", "Gedson", "Rashica", "Rafa Silva", "Semih Kılıçsoy", "Immobile"],
+                    away: ["Uğurcan Çakır", "Malheiro", "Savic", "Denswil", "Eren Elmalı", "Mendy", "Okay Yokuşlu", "Cham", "Vişça", "Nwakaeme", "Banza"]
+                }
+            },
+            {
+                id: 3, league: "Premier Lig", status: "LIVE", minute: 81, stadium: "Anfield, Liverpool", referee: "Michael Oliver", featured: false,
+                home: { name: "Liverpool", short: "LIV", color: "#ffffff", bg: "#b91c1c", score: 3, formation: "4-3-3" },
+                away: { name: "Manchester City", short: "MCI", color: "#e0f2fe", bg: "#0284c7", score: 1, formation: "4-1-4-1" },
+                events: [
+                    { min: 12, team: "home", type: "goal", player: "Mohamed Salah", assist: "Trent Alexander-Arnold" },
+                    { min: 44, team: "away", type: "goal", player: "Erling Haaland", assist: "Kevin De Bruyne" },
+                    { min: 62, team: "home", type: "goal", player: "Luis Díaz", assist: "Alexis Mac Allister" },
+                    { min: 78, team: "home", type: "goal", player: "Mohamed Salah (P)", assist: "" }
+                ],
+                stats: { possession: [48, 52], shots: [16, 12], shotsOnTarget: [8, 4], corners: [6, 6], fouls: [10, 13], xg: ["2.85", "1.40"] },
+                lineups: {
+                    home: ["Alisson", "Alexander-Arnold", "Konaté", "Van Dijk", "Robertson", "Gravenberch", "Mac Allister", "Szoboszlai", "Salah", "Luis Díaz", "Darwin Núñez"],
+                    away: ["Ederson", "Walker", "Rúben Dias", "Akanji", "Gvardiol", "Kovačić", "Bernardo Silva", "De Bruyne", "Foden", "Doku", "Haaland"]
+                }
+            },
+            {
+                id: 4, league: "Şampiyonlar Ligi", status: "UPCOMING", time: "23:00", stadium: "Giuseppe Meazza, Milano", referee: "Slavko Vinčić", featured: false,
+                home: { name: "Inter", short: "INT", color: "#38bdf8", bg: "#172554", score: "-", formation: "3-5-2" },
+                away: { name: "Barcelona", short: "BAR", color: "#facc15", bg: "#991b1b", score: "-", formation: "4-2-3-1" },
+                events: [],
+                stats: { possession: [50, 50], shots: [0, 0], shotsOnTarget: [0, 0], corners: [0, 0], fouls: [0, 0], xg: ["0.00", "0.00"] },
+                lineups: {
+                    home: ["Sommer", "Pavard", "Acerbi", "Bastoni", "Dumfries", "Barella", "Hakan Çalhanoğlu", "Mkhitaryan", "Dimarco", "Thuram", "Lautaro Martínez"],
+                    away: ["Iñaki Peña", "Koundé", "Cubarsí", "Iñigo Martínez", "Balde", "Casadó", "Pedri", "Lamine Yamal", "Dani Olmo", "Raphinha", "Lewandowski"]
+                }
+            },
+            {
+                id: 5, league: "Süper Lig", status: "FINISHED", time: "MS", stadium: "Gürsel Aksel Stadyumu, İzmir", referee: "Zorbay Küçük", featured: false,
+                home: { name: "Göztepe", short: "GÖZ", color: "#facc15", bg: "#b91c1c", score: 2, formation: "3-4-1-2" },
+                away: { name: "Eyüpspor", short: "EYP", color: "#facc15", bg: "#581c87", score: 1, formation: "4-1-4-1" },
+                events: [
+                    { min: 27, team: "away", type: "goal", player: "Mame Thiam", assist: "Caner Erkin" },
+                    { min: 59, team: "home", type: "goal", player: "Rômulo", assist: "Isaac Solet" },
+                    { min: 84, team: "home", type: "goal", player: "Juan", assist: "Djalma Silva" }
+                ],
+                stats: { possession: [53, 47], shots: [15, 9], shotsOnTarget: [6, 3], corners: [8, 4], fouls: [11, 14], xg: ["1.95", "0.92"] },
+                lineups: {
+                    home: ["Lis", "Koray Günter", "Heliton", "Bokele", "Ogün", "Dennis", "Solet", "Djalma", "Tijanić", "Rômulo", "Juan"],
+                    away: ["Berke Özer", "Vezo", "Robin Yalçın", "Claro", "Caner Erkin", "Melih Kabasakal", "Halil Akbunar", "Emre Akbaba", "Saiz", "Ahmed Kutucu", "Thiam"]
+                }
+            }
+        ];
+
+        const standingsData = [
+            { pos: 1, team: "Galatasaray", short: "GS", bg: "#991b1b", color: "#eab308", p: 14, w: 12, d: 2, l: 0, gd: "+24", pts: 38, zone: "cl" },
+            { pos: 2, team: "Fenerbahçe", short: "FB", bg: "#1e3a8a", color: "#facc15", p: 14, w: 11, d: 2, l: 1, gd: "+21", pts: 35, zone: "cl" },
+            { pos: 3, team: "Beşiktaş", short: "BJK", bg: "#18181b", color: "#ffffff", p: 14, w: 9, d: 3, l: 2, gd: "+13", pts: 30, zone: "el" },
+            { pos: 4, team: "Samsunspor", short: "SAM", bg: "#dc2626", color: "#ffffff", p: 14, w: 8, d: 2, l: 4, gd: "+8", pts: 26, zone: "el" },
+            { pos: 5, team: "Göztepe", short: "GÖZ", bg: "#b91c1c", color: "#facc15", p: 14, w: 7, d: 3, l: 4, gd: "+6", pts: 24, zone: "none" },
+            { pos: 6, team: "Eyüpspor", short: "EYP", bg: "#581c87", color: "#facc15", p: 14, w: 6, d: 4, l: 4, gd: "+3", pts: 22, zone: "none" },
+            { pos: 7, team: "Trabzonspor", short: "TS", bg: "#7f1d1d", color: "#38bdf8", p: 14, w: 4, d: 6, l: 4, gd: "-1", pts: 18, zone: "none" },
+            { pos: 8, team: "Hatayspor", short: "HTY", bg: "#881337", color: "#ffffff", p: 14, w: 2, d: 3, l: 9, gd: "-14", pts: 9, zone: "rel" }
+        ];
+
+        const predictionsState = [
+            {
+                league: "Şampiyonlar Ligi • 23:00",
+                home: { name: "Inter", short: "INT", bg: "#172554", color: "#38bdf8" },
+                away: { name: "Barcelona", short: "BAR", bg: "#991b1b", color: "#facc15" },
+                votes: { "1": 38, "X": 25, "2": 37 },
+                totalVotes: 12480,
+                userChoice: null
+            },
+            {
+                league: "Süper Lig • Haftanın Derbisi",
+                home: { name: "Galatasaray", short: "GS", bg: "#991b1b", color: "#eab308" },
+                away: { name: "Fenerbahçe", short: "FB", bg: "#1e3a8a", color: "#facc15" },
+                votes: { "1": 45, "X": 24, "2": 31 },
+                totalVotes: 18940,
+                userChoice: null
+            }
+        ];
+
+        let currentLeague = "ALL";
+        let onlyLiveFilter = false;
+        let activeModalMatchId = null;
+        let activeModalTab = "events";
+        let currentPredictionIndex = 0;
+        let isCinemaMode = false;
+        let isMain4K = false;
+        let isModal4K = false;
+        let activeFullscreenTarget = null;
+        let activeSourceType = "hls";
+        let currentVideoUrl = videoSources.hls.url;
+        const hlsInstances = {};
+
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            document.getElementById("toastMessage").textContent = msg;
+            toast.classList.remove("translate-y-20", "opacity-0");
+            setTimeout(() => toast.classList.add("translate-y-20", "opacity-0"), 2600);
+        }
+
+        function renderTeamBadge(team, size = "md") {
+            const sizeClasses = { sm: "w-7 h-7 text-[10px]", md: "w-9 h-9 text-xs", lg: "w-14 h-14 text-base" };
+            return `<div class="${sizeClasses[size]} rounded-full flex items-center justify-center font-black tracking-tighter shrink-0 border border-white/15" style="background-color:${team.bg};color:${team.color};">${team.short}</div>`;
+        }
+
+        function attachStreamToVideo(videoEl, srcUrl) {
+            if (!videoEl || !srcUrl) return;
+            const id = videoEl.id;
+            if (hlsInstances[id]) {
+                hlsInstances[id].destroy();
+                delete hlsInstances[id];
+            }
+            if (srcUrl.includes(".m3u8") && window.Hls && window.Hls.isSupported()) {
+                const hls = new window.Hls({ enableWorker: true });
+                hls.loadSource(srcUrl);
+                hls.attachMedia(videoEl);
+                hlsInstances[id] = hls;
+            } else {
+                videoEl.src = srcUrl;
+            }
+        }
+
+        function updateSourceButtonStyles() {
+            document.querySelectorAll(".source-btn").forEach(btn => {
+                const srcKey = btn.dataset.source;
+                const isActive = srcKey === activeSourceType;
+                if (srcKey === "justintv") {
+                    btn.className = isActive
+                        ? "source-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950 transition-all cursor-pointer"
+                        : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all cursor-pointer";
+                } else {
+                    btn.className = isActive
+                        ? "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition-all cursor-pointer"
+                        : "source-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all cursor-pointer";
+                }
+            });
+        }
+
+        function selectSource(type) {
+            activeSourceType = type;
+            updateSourceButtonStyles();
+
+            const videoEl = document.getElementById("mainLiveStreamPlayer");
+            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            const inputEl = document.getElementById("customStreamUrlInput");
+
+            if (type === "justintv") {
+                if (videoEl) {
+                    videoEl.pause();
+                    videoEl.classList.add("hidden");
+                }
+                if (iframeEl) {
+                    iframeEl.classList.remove("hidden");
+                    if (iframeEl.src !== JUSTINTV_URL) iframeEl.src = JUSTINTV_URL;
+                }
+                if (inputEl) inputEl.value = JUSTINTV_URL;
+                apply4KClassesToActiveMedia();
+                showToast("JustinTV Kaynağı yüklendi.");
+                return;
+            }
+
+            if (iframeEl) {
+                iframeEl.classList.add("hidden");
+                iframeEl.src = "about:blank";
+            }
+            if (videoEl) {
+                videoEl.classList.remove("hidden");
+                currentVideoUrl = videoSources[type].url;
+                if (inputEl) inputEl.value = currentVideoUrl;
+                attachStreamToVideo(videoEl, currentVideoUrl);
+            }
+            apply4KClassesToActiveMedia();
+            showToast(`${videoSources[type].label} aktif.`);
+        }
+
+        function applyCustomStreamUrl() {
+            const val = (document.getElementById("customStreamUrlInput")?.value || "").trim();
+            if (!val) return showToast("Lütfen geçerli bir yayın URL'si girin.");
+
+            if (val.includes("justintvcohd-amp.click")) {
+                selectSource("justintv");
+                return;
+            }
+
+            activeSourceType = "custom";
+            currentVideoUrl = val;
+            updateSourceButtonStyles();
+
+            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            const videoEl = document.getElementById("mainLiveStreamPlayer");
+            if (iframeEl) {
+                iframeEl.classList.add("hidden");
+                iframeEl.src = "about:blank";
+            }
+            if (videoEl) {
+                videoEl.classList.remove("hidden");
+                attachStreamToVideo(videoEl, currentVideoUrl);
+            }
+            apply4KClassesToActiveMedia();
+            showToast("Özel yayın bağlantısı açıldı.");
+        }
+
+        function reloadStreamPlayer(target = "main") {
+            if (target === "main" && activeSourceType === "justintv") {
+                const iframeEl = document.getElementById("mainJustinStreamIframe");
+                if (iframeEl) iframeEl.src = JUSTINTV_URL;
+                showToast("JustinTV kaynağı yenilendi.");
+                return;
+            }
+            const player = document.getElementById(target === "main" ? "mainLiveStreamPlayer" : "modalLiveStreamPlayer");
+            if (player) {
+                attachStreamToVideo(player, currentVideoUrl);
+                player.play().catch(() => {});
+                showToast("Oynatıcı yenilendi.");
+            }
+        }
+
+        function toggleCinemaMode() {
+            const section = document.getElementById("liveStreamPlayerSection");
+            const wrapper = document.getElementById("mainStreamWrapper");
+            const btn = document.getElementById("cinemaModeBtn");
+            isCinemaMode = !isCinemaMode;
+
+            if (isCinemaMode) {
+                section.classList.add("relative", "left-1/2", "-translate-x-1/2", "w-[98vw]", "max-w-[98vw]", "z-30", "border-emerald-500/40");
+                wrapper.classList.remove("h-[320px]", "sm:h-[480px]", "lg:h-[560px]");
+                wrapper.style.height = "82vh";
+                btn.className = "px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 border border-emerald-400 transition-all flex items-center gap-1.5 cursor-pointer";
+                btn.innerHTML = `<i class="fa-solid fa-compress"></i><span class="hidden md:inline">Normal Boyut</span>`;
+            } else {
+                section.classList.remove("relative", "left-1/2", "-translate-x-1/2", "w-[98vw]", "max-w-[98vw]", "z-30", "border-emerald-500/40");
+                wrapper.style.height = "";
+                wrapper.classList.add("h-[320px]", "sm:h-[480px]", "lg:h-[560px]");
+                btn.className = "px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer";
+                btn.innerHTML = `<i class="fa-solid fa-film"></i><span class="hidden md:inline">Sinema Modu</span>`;
+            }
+        }
+
+        function apply4KClassesToActiveMedia() {
+            const videoEl = document.getElementById("mainLiveStreamPlayer");
+            const iframeEl = document.getElementById("mainJustinStreamIframe");
+            [videoEl, iframeEl].forEach(el => {
+                if (!el) return;
+                el.classList.toggle("uhd-4k-active", isMain4K);
+            });
+        }
+
+        function toggle4KMode(target) {
+            const isMain = target === "main";
+            if (isMain) isMain4K = !isMain4K;
+            else isModal4K = !isModal4K;
+
+            const active = isMain ? isMain4K : isModal4K;
+            if (isMain) {
+                apply4KClassesToActiveMedia();
+            } else {
+                const modalPlayer = document.getElementById("modalLiveStreamPlayer");
+                if (modalPlayer) modalPlayer.classList.toggle("uhd-4k-active", active);
+            }
+
+            const btn = document.getElementById(isMain ? "main4kBtn" : "modal4kBtn");
+            const fsBtn = document.getElementById(isMain ? "mainFs4kBtn" : "modalFs4kBtn");
+            const overlay = document.getElementById(isMain ? "main4kOverlay" : "modal4kOverlay");
+            const tag = document.getElementById(isMain ? "mainQualityTag" : "modalQualityTag");
+
+            if (overlay) {
+                overlay.classList.toggle("hidden", !active);
+                overlay.classList.toggle("flex", active);
+            }
+            [btn, fsBtn].forEach(b => {
+                if (!b) return;
+                b.className = active
+                    ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-lg shadow-amber-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
+                    : "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all flex items-center gap-1.5 cursor-pointer";
+            });
+            if (tag) {
+                tag.textContent = active ? "4K NETLİK & HDR" : (isMain ? "HTML5 / HLS • HD" : "HD");
+                tag.className = active
+                    ? "text-[10px] font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 transition-all"
+                    : "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all";
+            }
+            showToast(active ? "4K Netlik & HDR filtresi aktif!" : "Standart görüntü moduna dönüldü.");
+        }
+
+        function enterGuaranteedFullscreen(target) {
+            const isMain = target === "main";
+            const wrapper = document.getElementById(isMain ? "mainStreamWrapper" : "modalStreamWrapper");
+            const topBar = document.getElementById(isMain ? "mainFsTopBar" : "modalFsTopBar");
+            if (!wrapper) return;
+            activeFullscreenTarget = target;
+            wrapper.classList.add("guaranteed-fullscreen");
+            document.body.style.overflow = "hidden";
+            if (topBar) {
+                topBar.classList.remove("hidden");
+                topBar.classList.add("flex");
+            }
+            try {
+                if (wrapper.requestFullscreen) wrapper.requestFullscreen().catch(() => {});
+                else if (wrapper.webkitRequestFullscreen) wrapper.webkitRequestFullscreen();
+            } catch (e) {}
+        }
+
+        function exitGuaranteedFullscreen() {
+            ["mainStreamWrapper", "modalStreamWrapper"].forEach(id => {
+                const w = document.getElementById(id);
+                if (w) w.classList.remove("guaranteed-fullscreen");
+            });
+            ["mainFsTopBar", "modalFsTopBar"].forEach(id => {
+                const bar = document.getElementById(id);
+                if (bar) {
+                    bar.classList.add("hidden");
+                    bar.classList.remove("flex");
+                }
+            });
+            if (!activeModalMatchId) document.body.style.overflow = "";
+            activeFullscreenTarget = null;
+            try {
+                if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch (e) {}
+        }
+
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape" && activeFullscreenTarget) exitGuaranteedFullscreen();
+        });
+        document.addEventListener("fullscreenchange", () => {
+            if (!document.fullscreenElement && activeFullscreenTarget) exitGuaranteedFullscreen();
+        });
+
+        // Maçlar, Puan Durumu ve Tahminler
+        function updateLeagueCounts() {
+            ["ALL", "Süper Lig", "Premier Lig", "Şampiyonlar Ligi"].forEach(lg => {
+                const c = matchesData.filter(m => (lg === "ALL" || m.league === lg) && (!onlyLiveFilter || m.status === "LIVE")).length;
+                const el = document.getElementById(`count-${lg}`);
+                if (el) el.textContent = c;
+            });
+        }
+
+        function renderFeaturedMatch() {
+            const container = document.getElementById("featuredMatchContainer");
+            const f = matchesData.find(m => m.featured && (currentLeague === "ALL" || m.league === currentLeague));
+            if (!f) return (container.innerHTML = "");
+            container.innerHTML = `
+                <div onclick="openMatchModal(${f.id})" class="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-emerald-950/40 to-slate-900 border border-emerald-500/30 p-5 cursor-pointer hover:border-emerald-400/60 transition-all shadow-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase bg-orange-500 text-slate-950">HAFTANIN DERBİSİ</span>
+                            <span class="text-xs font-semibold text-slate-300">${f.league}</span>
+                        </div>
+                        <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-extrabold">
+                            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse-fast"></span>CANLI • ${f.minute}'
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-3 items-center gap-2 text-center">
+                        <div class="flex flex-col items-center gap-2">${renderTeamBadge(f.home, "lg")}<span class="font-extrabold text-sm sm:text-base text-white">${f.home.name}</span></div>
+                        <div class="px-4 py-2 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-center gap-3 text-2xl sm:text-4xl font-black text-white">
+                            <span>${f.home.score}</span><span class="text-slate-600 text-xl">:</span><span>${f.away.score}</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-2">${renderTeamBadge(f.away, "lg")}<span class="font-extrabold text-sm sm:text-base text-white">${f.away.name}</span></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function createMatchCard(m) {
+            const isLive = m.status === "LIVE";
+            const badge = isLive
+                ? `<div class="flex flex-col items-center min-w-[68px]"><span class="px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-red-400 text-[10px] font-extrabold">CANLI</span><span class="text-xs font-black text-emerald-400 mt-1">${m.minute}'</span></div>`
+                : m.status === "UPCOMING"
+                ? `<div class="flex flex-col items-center min-w-[68px]"><span class="px-2.5 py-1 rounded-lg bg-slate-800 text-orange-400 text-xs font-extrabold">${m.time}</span></div>`
+                : `<div class="flex flex-col items-center min-w-[68px]"><span class="px-2.5 py-1 rounded-lg bg-slate-800/70 text-slate-400 text-xs font-bold">MS</span></div>`;
+
+            return `
+                <div onclick="openMatchModal(${m.id})" class="group bg-broadcast-card hover:bg-broadcast-cardHover border border-broadcast-border hover:border-slate-600 rounded-xl p-3.5 sm:p-4 transition-all cursor-pointer">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2.5 pb-2 border-b border-broadcast-border/60">
+                        <span class="font-semibold text-slate-300">${m.league}</span>
+                        <span class="truncate max-w-[190px] text-slate-500">${m.stadium}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                        ${badge}
+                        <div class="flex-1 space-y-2 border-l border-broadcast-border pl-3">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">${renderTeamBadge(m.home, "sm")}<span class="font-bold text-sm text-slate-100">${m.home.name}</span></div>
+                                <span class="font-black text-base ${isLive ? "text-emerald-400" : "text-white"}">${m.home.score}</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">${renderTeamBadge(m.away, "sm")}<span class="font-bold text-sm text-slate-100">${m.away.name}</span></div>
+                                <span class="font-black text-base ${isLive ? "text-emerald-400" : "text-white"}">${m.away.score}</span>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-600 group-hover:text-emerald-400"></i>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAllMatches() {
+            updateLeagueCounts();
+            renderFeaturedMatch();
+            const filtered = matchesData.filter(m => currentLeague === "ALL" || m.league === currentLeague);
+            const live = filtered.filter(m => m.status === "LIVE");
+            const upcoming = filtered.filter(m => m.status === "UPCOMING");
+            const finished = filtered.filter(m => m.status === "FINISHED");
+
+            document.getElementById("liveSection").classList.toggle("hidden", live.length === 0);
+            document.getElementById("liveMatchesList").innerHTML = live.map(createMatchCard).join("");
+
+            document.getElementById("upcomingSection").classList.toggle("hidden", onlyLiveFilter || upcoming.length === 0);
+            document.getElementById("upcomingMatchesList").innerHTML = upcoming.map(createMatchCard).join("");
+
+            document.getElementById("finishedSection").classList.toggle("hidden", onlyLiveFilter || finished.length === 0);
+            document.getElementById("finishedMatchesList").innerHTML = finished.map(createMatchCard).join("");
+        }
+
+        function renderStandings() {
+            document.getElementById("standingsBody").innerHTML = standingsData.map(r => {
+                const posCls = r.zone === "cl" ? "bg-emerald-500 text-slate-950 font-black" : r.zone === "el" ? "bg-orange-500 text-slate-950 font-black" : r.zone === "rel" ? "bg-red-500 text-white font-black" : "bg-slate-800 text-slate-300";
+                return `
+                    <tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="py-2.5 pl-4 pr-2 text-center"><span class="inline-flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold ${posCls}">${r.pos}</span></td>
+                        <td class="py-2.5 px-2"><div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black shrink-0" style="background:${r.bg};color:${r.color};">${r.short}</span><span class="font-semibold text-slate-200 truncate">${r.team}</span></div></td>
+                        <td class="py-2.5 px-1.5 text-center text-slate-400">${r.p}</td>
+                        <td class="py-2.5 px-1.5 text-center text-slate-300">${r.w}</td>
+                        <td class="py-2.5 px-1.5 text-center text-slate-400">${r.d}</td>
+                        <td class="py-2.5 px-1.5 text-center text-slate-400">${r.l}</td>
+                        <td class="py-2.5 px-1.5 text-center text-slate-300">${r.gd}</td>
+                        <td class="py-2.5 pl-1.5 pr-4 text-center font-black text-emerald-400">${r.pts}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderPredictionWidget() {
+            const item = predictionsState[currentPredictionIndex];
+            document.getElementById("predictionWidget").innerHTML = `
+                <div class="text-center mb-4"><span class="text-[11px] font-bold uppercase text-orange-400 bg-orange-500/10 px-2.5 py-0.5 rounded-full border border-orange-500/20">${item.league}</span></div>
+                <div class="flex items-center justify-between gap-2 mb-5">
+                    <div class="flex flex-col items-center flex-1 gap-1.5">${renderTeamBadge(item.home, "md")}<span class="text-xs font-extrabold text-white">${item.home.name}</span></div>
+                    <span class="text-slate-500 font-black text-sm">VS</span>
+                    <div class="flex flex-col items-center flex-1 gap-1.5">${renderTeamBadge(item.away, "md")}<span class="text-xs font-extrabold text-white">${item.away.name}</span></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 mb-4">
+                    ${["1", "X", "2"].map(c => {
+                        const sel = item.userChoice === c;
+                        const lbl = c === "1" ? "Ev Sahibi" : c === "X" ? "Beraberlik" : "Deplasman";
+                        return `<button type="button" onclick="submitPrediction('${c}')" class="py-2.5 px-2 rounded-xl border text-center transition-all cursor-pointer ${sel ? "bg-emerald-500 text-slate-950 border-emerald-400 font-black" : "bg-slate-900 hover:bg-slate-800 text-slate-200 border-slate-700 font-bold"}"><div class="text-sm">${c}</div><div class="text-[10px] opacity-80">${lbl}</div></button>`;
+                    }).join("")}
+                </div>
+                <div class="bg-slate-950/70 rounded-xl p-3 border border-broadcast-border">
+                    <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
+                        <span class="text-emerald-400">1: %${item.votes["1"]}</span>
+                        <span class="text-slate-400">X: %${item.votes["X"]}</span>
+                        <span class="text-orange-400">2: %${item.votes["2"]}</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden flex">
+                        <div style="width:${item.votes["1"]}%" class="bg-emerald-500"></div>
+                        <div style="width:${item.votes["X"]}%" class="bg-slate-500"></div>
+                        <div style="width:${item.votes["2"]}%" class="bg-orange-500"></div>
+                    </div>
+                    <div class="flex items-center justify-between mt-2 text-[11px] text-slate-400">
+                        <span>${item.totalVotes.toLocaleString("tr-TR")} oy</span>
+                        <span>${item.userChoice ? "Seçimin: " + item.userChoice : "Oyunu seç"}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function submitPrediction(choice) {
+            const item = predictionsState[currentPredictionIndex];
+            if (item.userChoice === null) item.totalVotes += 1;
+            item.userChoice = choice;
+            renderPredictionWidget();
+            showToast(`"${choice}" tahminin kaydedildi!`);
+        }
+
+        function changePredictionMatch(dir) {
+            currentPredictionIndex = (currentPredictionIndex + dir + predictionsState.length) % predictionsState.length;
+            renderPredictionWidget();
+        }
+
+        // Modal
+        function openMatchModal(id) {
+            activeModalMatchId = id;
+            activeModalTab = "events";
+            const modal = document.getElementById("matchModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            document.body.style.overflow = "hidden";
+            renderModalContent();
+        }
+
+        function closeMatchModal() {
+            const modal = document.getElementById("matchModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            document.body.style.overflow = "";
+            activeModalMatchId = null;
+        }
+
+        function switchModalTab(tab) {
+            activeModalTab = tab;
+            document.querySelectorAll(".modal-tab").forEach(btn => {
+                btn.classList.remove("text-emerald-400", "border-emerald-400");
+                btn.classList.add("text-slate-400", "border-transparent");
+            });
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            if (activeBtn) {
+                activeBtn.classList.remove("text-slate-400", "border-transparent");
+                activeBtn.classList.add("text-emerald-400", "border-emerald-400");
+            }
+            renderModalBody();
+        }
+
+        function renderModalContent() {
+            const m = matchesData.find(x => x.id === activeModalMatchId);
+            if (!m) return;
+            document.getElementById("modalScoreboard").innerHTML = `
+                <div class="text-center mb-2"><span class="text-xs font-bold text-slate-400 uppercase">${m.league} • ${m.stadium}</span></div>
+                <div class="grid grid-cols-3 items-center gap-2 text-center">
+                    <div class="flex flex-col items-center gap-2">${renderTeamBadge(m.home, "lg")}<h3 class="font-black text-sm sm:text-lg text-white">${m.home.name}</h3></div>
+                    <div class="text-3xl sm:text-5xl font-black text-white">${m.home.score} <span class="text-slate-600">-</span> ${m.away.score}</div>
+                    <div class="flex flex-col items-center gap-2">${renderTeamBadge(m.away, "lg")}<h3 class="font-black text-sm sm:text-lg text-white">${m.away.name}</h3></div>
+                </div>
+            `;
+            switchModalTab(activeModalTab);
+        }
+
+        function renderModalBody() {
+            const m = matchesData.find(x => x.id === activeModalMatchId);
+            const box = document.getElementById("modalContent");
+            if (!m || !box) return;
+
+            if (activeModalTab === "stream") {
+                const useJustin = activeSourceType === "justintv";
+                box.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-broadcast-border">
+                            <div class="flex items-center gap-2 text-xs font-bold text-white">
+                                <span>${m.home.name} - ${m.away.name}</span>
+                                <span id="modalQualityTag" class="text-[10px] px-2 py-0.5 rounded ${isModal4K ? "bg-amber-500/20 text-amber-300 border border-amber-400/40" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"}">${isModal4K ? "4K NETLİK" : "HD"}</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="toggle4KMode('modal')" id="modal4kBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${isModal4K ? "bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950" : "bg-slate-800 text-amber-300 border border-amber-500/30"} cursor-pointer">4K Netlik</button>
+                                <button type="button" onclick="enterGuaranteedFullscreen('modal')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">Tam Ekran</button>
+                                <a href="${JUSTINTV_URL}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Yeni Sekmede Aç</a>
+                            </div>
+                        </div>
+                        <div id="modalStreamWrapper" class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-700 bg-black">
+                            <div id="modalFsTopBar" class="hidden w-full bg-slate-950/95 border-b border-slate-800 px-4 py-2.5 items-center justify-between z-30 shrink-0">
+                                <span class="text-xs font-black text-white">${m.home.name} - ${m.away.name}</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="toggle4KMode('modal')" id="modalFs4kBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-amber-300 border border-amber-500/40 cursor-pointer">4K Netlik</button>
+                                    <button type="button" onclick="exitGuaranteedFullscreen()" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-extrabold cursor-pointer">Çık (ESC)</button>
+                                </div>
+                            </div>
+                            <div id="modal4kOverlay" class="${isModal4K ? "flex" : "hidden"} absolute bottom-14 left-3 z-20 pointer-events-none items-center gap-2 px-3 py-1.5 rounded-lg bg-black/80 border border-amber-400/60 text-amber-300 text-[10px] font-black">4K NETLİK & HDR AKTİF</div>
+                            ${useJustin
+                                ? `<iframe src="${JUSTINTV_URL}" class="w-full h-full border-0 ${isModal4K ? "uhd-4k-active" : ""}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>`
+                                : `<video id="modalLiveStreamPlayer" class="w-full h-full object-contain bg-black ${isModal4K ? "uhd-4k-active" : ""}" controls playsinline></video>`
+                            }
+                        </div>
+                    </div>
+                `;
+                if (!useJustin) {
+                    attachStreamToVideo(document.getElementById("modalLiveStreamPlayer"), currentVideoUrl);
+                }
+                return;
+            }
+
+            if (activeModalTab === "events") {
+                box.innerHTML = m.events.length
+                    ? m.events.map(e => `<div class="flex items-center justify-between bg-slate-900/70 p-3 rounded-xl border border-broadcast-border text-xs"><span class="font-black text-emerald-400">${e.min}'</span><span class="font-bold text-white">${e.player}</span><span class="text-slate-400">${e.team === "home" ? m.home.name : m.away.name}</span></div>`).join("")
+                    : `<p class="text-center text-slate-400 text-sm py-6">Henüz maç olayı kaydı bulunmuyor.</p>`;
+                return;
+            }
+
+            if (activeModalTab === "stats") {
+                const rows = [
+                    ["Topa Sahip Olma", `%${m.stats.possession[0]}`, `%${m.stats.possession[1]}`],
+                    ["Toplam Şut", m.stats.shots[0], m.stats.shots[1]],
+                    ["İsabetli Şut", m.stats.shotsOnTarget[0], m.stats.shotsOnTarget[1]],
+                    ["Korner", m.stats.corners[0], m.stats.corners[1]],
+                    ["Beklenen Gol (xG)", m.stats.xg[0], m.stats.xg[1]]
+                ];
+                box.innerHTML = rows.map(r => `<div class="flex items-center justify-between py-2.5 border-b border-broadcast-border/60 text-xs sm:text-sm"><span class="font-black text-emerald-400">${r[1]}</span><span class="text-slate-300 font-semibold">${r[0]}</span><span class="font-black text-orange-400">${r[2]}</span></div>`).join("");
+                return;
+            }
+
+            box.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-slate-900/70 p-3.5 rounded-xl border border-broadcast-border"><h4 class="font-extrabold text-white mb-2">${m.home.name} (${m.home.formation})</h4><ol class="space-y-1.5 text-slate-300">${m.lineups.home.map((p, i) => `<li><span class="text-slate-500 mr-1.5">${i + 1}.</span>${p}</li>`).join("")}</ol></div>
+                    <div class="bg-slate-900/70 p-3.5 rounded-xl border border-broadcast-border"><h4 class="font-extrabold text-white mb-2">${m.away.name} (${m.away.formation})</h4><ol class="space-y-1.5 text-slate-300">${m.lineups.away.map((p, i) => `<li><span class="text-slate-500 mr-1.5">${i + 1}.</span>${p}</li>`).join("")}</ol></div>
+                </div>
+            `;
+        }
+
+        function toggleOnlyLive() {
+            onlyLiveFilter = !onlyLiveFilter;
+            const btn = document.getElementById("onlyLiveBtn");
+            btn.className = onlyLiveFilter
+                ? "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-500 text-white transition-all cursor-pointer"
+                : "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-all cursor-pointer";
+            renderAllMatches();
+        }
+
+        document.querySelectorAll(".league-tab").forEach(tab => {
+            tab.addEventListener("click", () => {
+                currentLeague = tab.dataset.league;
+                document.querySelectorAll(".league-tab").forEach(t => {
+                    t.className = "league-tab flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-broadcast-card hover:bg-broadcast-cardHover text-slate-300 border border-broadcast-border";
+                });
+                tab.className = "league-tab active flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20";
+                renderAllMatches();
+            });
+        });
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("customStreamUrlInput").value = currentVideoUrl;
+            attachStreamToVideo(document.getElementById("mainLiveStreamPlayer"), currentVideoUrl);
+            renderAllMatches();
+            renderStandings();
+            renderPredictionWidget();
+        });
+    </script>
+</body>
+</html>
